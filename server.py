@@ -853,10 +853,16 @@ def score_pending():
                 score_job(con, row["id"])
             except AIUnavailable:
                 break
-            time.sleep(3)   # go easy on LinkedIn
+            time.sleep(3)   # go easy on the job boards
         con.close()
     finally:
         scoring.release()
+
+
+ALERT_SOURCES = {
+    "linkedin": ("LinkedIn alert", "https://www.linkedin.com/jobs/view/{id}/"),
+    "jobs.bg": ("jobs.bg alert", "https://www.jobs.bg/job/{id}"),
+}
 
 
 @app.route("/api/ingest/alerts", methods=["POST"])
@@ -865,13 +871,18 @@ def ingest_alerts():
     con = db()
     added = 0
     for j in jobs[:50]:
-        ext = f"linkedin:{j['id']}"
-        url = f"https://www.linkedin.com/jobs/view/{j['id']}/"
+        # LinkedIn sends only the job id; other boards (jobs.bg) send their own link + source
+        board = ALERT_SOURCES.get(j.get("source") or "linkedin")
+        if not board or not re.fullmatch(r"\d+", str(j.get("id", ""))):
+            continue
+        label, link = board
+        ext = f"{j.get('source') or 'linkedin'}:{j['id']}"
+        url = link.format(id=j["id"])
         if find_duplicate(con, [url], j.get("company", ""), j.get("title", ""))[0]:
             continue
         con.execute("INSERT INTO jobs(company, role, location, url, source, status, found, external_id, updated_at) "
-                    "VALUES(?,?,?,?,'LinkedIn alert','suggested',?,?,?)",
-                    (j.get("company", ""), j.get("title", ""), j.get("location", ""), url,
+                    "VALUES(?,?,?,?,?,'suggested',?,?,?)",
+                    (j.get("company", ""), j.get("title", ""), j.get("location", ""), url, label,
                      date.today().isoformat(), ext, now()))
         added += 1
     con.commit()
@@ -883,7 +894,7 @@ def ingest_alerts():
 MAIL_HINT = re.compile(
     r"appl(y|ied|ication)|candidat|interview|recruit|hiring|your (cv|resume|profile)|position|vacanc|assessment|"
     r"кандидат|интервю|позиция|обява|подбор", re.I)
-MAIL_SKIP = re.compile(r"jobalerts-noreply|jobs-listings@|newsletter", re.I)
+MAIL_SKIP = re.compile(r"jobalerts-noreply|jobs-listings@|newsletter|jobs@jobs\.bg", re.I)  # alert digests go to /api/ingest/alerts
 
 
 def match_job(con, company, role):
