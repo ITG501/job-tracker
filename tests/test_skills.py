@@ -1,5 +1,5 @@
 """Skill gaps from postings: matching, picking, and the picked skills reaching CV drafts.
-Runs offline: Claude and the PDF build are mocked. Uses a temp copy of data/cv_content.json."""
+Runs offline: Claude and the PDF build are mocked. Uses a temp copy of tests/fixtures/cv_content.json."""
 import json
 import os
 import shutil
@@ -11,7 +11,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent.parent
 TMP = tempfile.mkdtemp()
-shutil.copy(HERE / "data" / "cv_content.json", TMP)
+shutil.copy(HERE / "tests" / "fixtures" / "cv_content.json", TMP)
 os.environ["JOB_TRACKER_DATA"] = TMP
 os.environ.setdefault("ANTHROPIC_API_KEY", "test")
 sys.path.insert(0, str(HERE))

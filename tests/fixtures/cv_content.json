@@ -1,0 +1,17 @@
+{
+  "name": "Alex Example",
+  "contact": ["Sofia, Bulgaria · +359 000 000 000", "alex@example.com · linkedin.com/in/example"],
+  "versions": {
+    "operations": {"subtitle": "Operations Specialist", "profile": "Operations specialist with eight years in freight and logistics.",
+                   "skills": ["Supplier Negotiation", "Incoterms", "Power BI", "Freight Forwarding"]},
+    "procurement": {"subtitle": "Procurement Specialist", "profile": "Buyer with a logistics background.",
+                    "skills": ["Supplier Negotiation", "Incoterms", "Excel"]}
+  },
+  "experience": [
+    {"title": "Operations Specialist, Example Freight", "dates": "2018 - now",
+     "bullets": [{"text": "Ran ocean and air shipments for 40 customers."},
+                 {"text": {"default": "Cut customs delays.", "procurement": "Negotiated carrier rates."}}]}
+  ],
+  "education": [{"degree": "BA Economics", "school": "Example University"}],
+  "languages": ["Bulgarian (native)", "English (fluent)"]
+}
