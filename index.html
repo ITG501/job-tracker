@@ -102,6 +102,10 @@ summary { cursor:pointer; font-size:15px; font-weight:700; color:var(--text); }
   <section class="card">
     <details id="skillsCard"><summary>My skills</summary><div id="mySkills"></div></details>
   </section>
+
+  <section class="card">
+    <details id="cvCard"><summary>CV source</summary><div id="cvSource"></div></details>
+  </section>
 </main>
 <dialog id="dialog"><div id="detail"></div></dialog>
 
@@ -135,6 +139,7 @@ async function refresh() {
   state = await api("/api/state");
   $("spent").textContent = `AI this month: $${state.spent.toFixed(2)} of $${state.limit.toFixed(0)}`;
   renderTabs(); renderJobs(); renderUpdates();
+  if (!state.cv_ready && !$("cvCard").open) $("cvCard").open = true;
 }
 
 function renderTabs() {
@@ -304,7 +309,9 @@ async function renderMySkills() {
   $("mySkills").replaceChildren(
     el("label", { textContent: `Added from job postings (${r.added.length})` }),
     r.added.length ? el("div", { className: "chips" }, ...r.added.map(a => chip("chip", a))) : el("div", { className: "hint", textContent: "None yet." }),
-    r.added.length ? el("div", { className: "hint", textContent: "Copy these into the CV source in Nextcloud (Job search/source) too: " + r.added.map(a => a.name).join(", ") }) : "",
+    r.added.length ? el("div", { className: "hint", textContent: (state && state.nextcloud
+      ? "Copy these into the CV source in Nextcloud (Job search/source) too: "
+      : "They're used for scores and CV drafts. To put one on every CV, add it to the CV source below: ") + r.added.map(a => a.name).join(", ") }) : "",
     el("label", { textContent: `Not mine (${r.not_mine.length})` }),
     r.not_mine.length ? el("div", { className: "chips" }, ...r.not_mine.map(a => chip("chip no", a))) : el("div", { className: "hint", textContent: "None yet." }),
     el("label", { textContent: `From the CV source (${r.cv.length})` }),
@@ -334,6 +341,48 @@ const renderDraft = jobId => d => {
       el("button", { className: "btn", textContent: "Approve", disabled: !!d.approved, onclick: () => api(`/api/cv/${d.id}/approve`, "POST").then(() => openJob(jobId)) })),
     note);
 };
+
+// CV source: the facts every score and CV draft is built from. A new tracker starts here.
+async function renderCvSource() {
+  const { content } = await api("/api/cv-source");
+  const editor = el("textarea", { rows: 18, value: content ? JSON.stringify(content, null, 2) : "", spellcheck: false,
+    style: "font-family:Consolas,monospace;font-size:13px" });
+  const note = el("div");
+  const file = el("input", { type: "file", accept: "application/pdf" });
+  const pasted = el("textarea", { rows: 4, placeholder: "…or paste the CV's text here" });
+  const importBtn = el("button", { className: "btn ghost", textContent: "Read my CV" });
+  importBtn.onclick = async () => {
+    const form = new FormData();
+    if (file.files[0]) form.append("file", file.files[0]); else form.append("text", pasted.value);
+    importBtn.disabled = true; msg(note, "Reading the CV, this takes up to a minute…");
+    try {
+      const r = await fetch("/api/cv-source/import", { method: "POST", body: form });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Something went wrong.");
+      editor.value = JSON.stringify(data.content, null, 2);
+      msg(note, "Check every line below against your CV, fix anything wrong, then press Save."
+        + (data.problems.length ? " Still missing: " + data.problems.join(" ") : ""), data.problems.length > 0);
+    } catch (e) { msg(note, e.message, true); } finally { importBtn.disabled = false; }
+  };
+  const save = async () => {
+    let parsed;
+    try { parsed = JSON.parse(editor.value); } catch (e) { return msg(note, "That isn't valid JSON: " + e.message, true); }
+    try { await api("/api/cv-source", "PUT", { content: parsed }); msg(note, "Saved. Use Preview to check the layout."); await refresh(); }
+    catch (e) { msg(note, e.message, true); }
+  };
+  $("cvSource").replaceChildren(
+    el("div", { className: "hint", textContent: content
+      ? "Scores and CV drafts use only what's in here. Each version is a base CV (subtitle, profile, skills) a draft can start from."
+      : "Start here: upload your CV as a PDF (or paste its text). Claude turns it into the source below; nothing is saved until you check it and press Save." }),
+    el("label", { textContent: "Import from a CV" }), file, pasted,
+    el("div", { className: "actions" }, importBtn),
+    el("label", { textContent: "CV source (JSON)" }), editor,
+    el("div", { className: "actions" },
+      el("button", { className: "btn", textContent: "Save", onclick: save }),
+      el("a", { className: "btn ghost", href: "/api/cv-source/preview", target: "_blank", rel: "noopener", textContent: "Preview PDF", style: "text-decoration:none" })),
+    note);
+}
+$("cvCard").addEventListener("toggle", () => { if ($("cvCard").open) renderCvSource().catch(e => msg($("cvSource"), e.message, true)); });
 
 refresh().catch(e => { document.querySelector("main").prepend(el("div", { className: "info-box bad", textContent: e.message })); });
 </script>

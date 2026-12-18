@@ -25,11 +25,22 @@ class Overflow(Exception):
     pass
 
 
+FONT_FILES = {"body": "georgia.ttf", "bold": "cambriab.ttf", "italic": "cambriai.ttf"}
+# Used when the data folder has no fonts/ (a new tracker): DejaVu ships with Raspberry Pi OS,
+# the italic serif only with fonts-dejavu-extra, so plain serif is the last resort.
+FALLBACK = Path("/usr/share/fonts/truetype/dejavu")
+FALLBACK_FILES = {"body": ["DejaVuSerif.ttf"], "bold": ["DejaVuSerif-Bold.ttf"],
+                  "italic": ["DejaVuSerif-Italic.ttf", "DejaVuSans-Oblique.ttf", "DejaVuSerif.ttf"]}
+
+
 def load_fonts(data):
     d = Path(data) / "fonts"
-    return {"body": f.Font(fontfile=str(d / "georgia.ttf")),
-            "bold": f.Font(fontfile=str(d / "cambriab.ttf")),
-            "italic": f.Font(fontfile=str(d / "cambriai.ttf"))}
+    out = {}
+    for role, name in FONT_FILES.items():
+        choices = [d / name] + [FALLBACK / n for n in FALLBACK_FILES[role]]
+        path = next((p for p in choices if p.exists()), choices[0])
+        out[role] = f.Font(fontfile=str(path))
+    return out
 
 
 def rgb(c):
